@@ -1,3 +1,13 @@
+import { searchGoogleCSERetailers, searchGoogleCSEGeneral } from "@/lib/googleCSESearch";
+import {
+  searchPricesAPI,
+  searchRapidAPIPriceComparison,
+  searchWineSearcher,
+  searchPriceAPI,
+  searchAmazonRapidAPI,
+  searchTargetRapidAPI,
+} from "@/lib/priceSources";
+
 export interface RetailerLink {
   retailerName: string;
   url: string;
@@ -22,6 +32,10 @@ export interface Product {
   qualityScore: number | null;       // 0-100, null if insufficient data
   retailers: RetailerLink[];         // empty array for external API products
   storeLocatorUrl: string | null;    // brand's "where to buy" page
+  city?: string | null;              // city where product/store is located
+  state?: string | null;             // state (US) or region
+  countryName?: string | null;       // country name
+  stores?: string[];                 // store names where product can be found
 }
 
 // Keywords that indicate non-alcoholic wine
@@ -506,6 +520,45 @@ async function searchOpenFoodFactsByBrands(): Promise<Product[]> {
   return allProducts;
 }
 
+// Merge two products with same name: combine retailers (dedupe by retailer name), best price, prefer non-null fields
+function mergeProducts(a: Product, b: Product): Product {
+  const retailersMap = new Map<string, RetailerLink>();
+  for (const r of [...a.retailers, ...b.retailers]) {
+    const k = r.retailerName.toLowerCase();
+    const existing = retailersMap.get(k);
+    if (!existing || (r.price != null && (existing.price == null || r.price < existing.price))) {
+      retailersMap.set(k, { ...r });
+    }
+  }
+  const retailers = Array.from(retailersMap.values());
+  const prices = retailers.map((r) => r.price).filter((x): x is number => x != null);
+  const price = prices.length > 0 ? Math.min(...prices) : (a.price ?? b.price ?? null);
+  const rating = a.rating ?? b.rating ?? null;
+  const reviewCount = a.reviewCount ?? b.reviewCount ?? null;
+  const brand = a.brand ?? b.brand ?? null;
+  const qualityScore = computeQualityScore(rating, reviewCount, brand, price) ?? a.qualityScore ?? b.qualityScore ?? null;
+  return {
+    ...a,
+    id: a.id,
+    retailers,
+    price,
+    currency: a.currency ?? b.currency ?? null,
+    brand,
+    image: a.image ?? b.image ?? null,
+    description: a.description ?? b.description ?? null,
+    sourceUrl: a.sourceUrl ?? b.sourceUrl ?? null,
+    rating,
+    reviewCount,
+    inStock: a.inStock ?? b.inStock ?? null,
+    qualityScore,
+    storeLocatorUrl: a.storeLocatorUrl ?? b.storeLocatorUrl ?? null,
+    city: a.city ?? b.city ?? null,
+    state: a.state ?? b.state ?? null,
+    countryName: a.countryName ?? b.countryName ?? null,
+    stores: a.stores?.length ? a.stores : b.stores ?? undefined,
+  };
+}
+
 // ============================================
 // Search for NA wine across all product sources
 // ============================================
@@ -525,18 +578,20 @@ export async function searchNAWineProducts(query: string = "wine"): Promise<Prod
   // Search curated catalog instantly (no API call needed)
   const catalogResults = searchCatalog(query);
 
-  // Build search promises for external APIs
+  // Build search promises for external APIs (Open Food Facts excluded per product requirements)
   const searchPromises: Promise<Product[]>[] = [
-    searchOpenFoodFacts(searchQuery),
-    searchOpenFoodFactsNAWines(), // Direct category search
     searchWalmartRapidAPI(searchQuery),
     searchGeneralProducts(searchQuery), // Google Shopping: wine.com, Vivino, Amazon, etc.
+    searchGoogleCSERetailers(searchQuery), // Google CSE: wine.com, vivino, totalwine, etc.
+    searchGoogleCSEGeneral(searchQuery),   // Google CSE: broader web (stores, supermarkets, vineyards)
+    // Additional price/retailer sources (env-gated)
+    searchPricesAPI(searchQuery, process.env.PRICESAPI_KEY),
+    searchRapidAPIPriceComparison(searchQuery, process.env.RAPIDAPI_KEY),
+    searchWineSearcher(searchQuery, process.env.WINE_SEARCHER_API_KEY, process.env.WINE_SEARCHER_BASE_URL),
+    searchPriceAPI(searchQuery, process.env.PRICEAPI_TOKEN),
+    searchAmazonRapidAPI(searchQuery, process.env.RAPIDAPI_KEY),
+    searchTargetRapidAPI(searchQuery, process.env.RAPIDAPI_KEY),
   ];
-
-  // If not searching for a specific brand, also search popular brands
-  if (!isKnownBrand && query.toLowerCase() === "wine") {
-    searchPromises.push(searchOpenFoodFactsByBrands());
-  }
 
   // Search all external sources in parallel
   const results = await Promise.allSettled(searchPromises);
@@ -549,14 +604,26 @@ export async function searchNAWineProducts(query: string = "wine"): Promise<Prod
     }
   }
 
-  // Remove duplicates by name (case-insensitive)
-  const seen = new Set<string>();
-  const uniqueProducts = products.filter((p) => {
-    const key = p.name.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  // Merge by product name: same name -> one product with combined retailers and best price
+  const byName = new Map<string, Product>();
+  for (const p of products) {
+    const key = p.name.toLowerCase().trim();
+    const existing = byName.get(key);
+    if (!existing) {
+      byName.set(key, { ...p });
+      continue;
+    }
+    const merged = mergeProducts(existing, p);
+    byName.set(key, merged);
+  }
+  let uniqueProducts = Array.from(byName.values());
+
+  // Exclude Open Food Facts products from results
+  uniqueProducts = uniqueProducts.filter(
+    (p) =>
+      p.source !== "Open Food Facts" &&
+      !(p.sourceUrl?.toLowerCase().includes("openfoodfacts.org"))
+  );
 
   // Sort: products with price & rating first, then by known brand, then by name
   uniqueProducts.sort((a, b) => {

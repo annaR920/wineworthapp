@@ -6,39 +6,51 @@ import { Product, RetailerLink } from "@/lib/products";
 interface ProductCardProps {
   product: Product;
   filterWineType?: string | null;
+  variant?: "list" | "grid";
 }
 
-// ── White wine placeholder pool (9 visually-verified Unsplash images, free to use) ──
-const WHITE_WINE_IMAGES: string[] = [
-  "https://images.unsplash.com/photo-1689693138698-a01f82afe2c4?w=480&h=360&fit=crop&auto=format&q=80", // white wine being poured
-  "https://images.unsplash.com/photo-1682071308366-1d098905b498?w=480&h=360&fit=crop&auto=format&q=80", // two glasses of white wine
-  "https://images.unsplash.com/photo-1635496732393-3a09812cce66?w=480&h=360&fit=crop&auto=format&q=80", // white wine pour close-up
-  "https://images.unsplash.com/photo-1709711997689-6374cc06ebba?w=480&h=360&fit=crop&auto=format&q=80", // chardonnay bottle label
-  "https://images.unsplash.com/photo-1504279577054-acfeccf8fc52?w=480&h=360&fit=crop&auto=format&q=80", // vineyard golden hour
-  "https://images.unsplash.com/photo-1747928052466-6d44b47e7d2f?w=480&h=360&fit=crop&auto=format&q=80", // pinot grigio bottle & glass
-  "https://images.unsplash.com/photo-1579094237272-6f4a2bd85eef?w=480&h=360&fit=crop&auto=format&q=80", // pinot grigio with bread
-  "https://images.unsplash.com/photo-1747239023112-dbf522cbbad8?w=480&h=360&fit=crop&auto=format&q=80", // pinot grigio delle venezie
-  "https://images.unsplash.com/photo-1712063795076-a8bd8f89402d?w=480&h=360&fit=crop&auto=format&q=80", // pinot grigio product shot
-];
-
-// ── Single placeholder images for other wine types ──
-const WINE_PLACEHOLDER_IMAGES: Record<string, string> = {
-  red:       "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=480&h=360&fit=crop&auto=format&q=80",
-  "rosé":    "https://images.unsplash.com/photo-1558001373-7b93ee48ffa0?w=480&h=360&fit=crop&auto=format&q=80",
-  sparkling: "https://images.unsplash.com/photo-1592483648228-b35146a4330c?w=480&h=360&fit=crop&auto=format&q=80",
-  default:   "https://images.unsplash.com/photo-1506377247377-2a5b3b417ebb?w=480&h=360&fit=crop&auto=format&q=80",
+// ── Local wine image pools (from public/img/wines/) ──
+const LOCAL_WINE_IMAGES: Record<string, string[]> = {
+  red: [
+    "/img/wines/red-wine-1.jpg",
+    "/img/wines/red-wine-2.jpg",
+    "/img/wines/red-wine-3.jpg",
+    "/img/wines/red-wine-4.jpg",
+  ],
+  white: [
+    "/img/wines/white-wine-1.jpg",
+    "/img/wines/white-wine-2.jpg",
+    "/img/wines/white-wine-3.jpg",
+    "/img/wines/white-wine-4.jpg",
+  ],
+  "rosé": [
+    "/img/wines/rose-wine-1.jpg",
+    "/img/wines/rose-wine-2.jpg",
+    "/img/wines/rose-wine-3.jpg",
+    "/img/wines/rose-wine-4.jpg",
+  ],
+  sparkling: [
+    "/img/wines/sparkling-wine-1.jpg",
+    "/img/wines/red-wine-1.jpg",
+    "/img/wines/white-wine-1.jpg",
+    "/img/wines/rose-wine-1.jpg",
+  ],
+  default: [
+    "/img/wines/default-wine.jpg",
+    "/img/wines/red-wine-2.jpg",
+    "/img/wines/white-wine-2.jpg",
+    "/img/wines/rose-wine-2.jpg",
+  ],
 };
 
-// Gradient fallback colors per wine type (shown while image loads or if it fails)
 const WINE_GRADIENT_CLASSES: Record<string, string> = {
   red:       "from-red-900/30 via-red-800/20 to-red-950/40",
   white:     "from-amber-100/40 via-amber-50/30 to-yellow-100/40",
   "rosé":    "from-pink-200/40 via-rose-100/30 to-pink-300/40",
   sparkling: "from-sky-100/30 via-amber-50/20 to-sky-200/40",
-  default:   "from-emerald-900/20 via-green-800/15 to-emerald-950/25",
+  default:   "from-peach-100/30 via-peach-50/20 to-peach-200/40",
 };
 
-// Simple string hash for stable random image selection per product
 function stableHash(str: string): number {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
@@ -48,14 +60,13 @@ function stableHash(str: string): number {
 }
 
 function getPlaceholderImage(wineType: string | null | undefined, productName?: string): string {
-  if (wineType === "white") {
-    const idx = stableHash(productName || "wine") % WHITE_WINE_IMAGES.length;
-    return WHITE_WINE_IMAGES[idx];
-  }
-  if (wineType && WINE_PLACEHOLDER_IMAGES[wineType]) {
-    return WINE_PLACEHOLDER_IMAGES[wineType];
-  }
-  return WINE_PLACEHOLDER_IMAGES.default;
+  const type = wineType && LOCAL_WINE_IMAGES[wineType] ? wineType : "default";
+  const pool = LOCAL_WINE_IMAGES[type];
+  // Use name hash + type hash to pick index, avoiding adjacent products getting same image
+  const nameHash = stableHash(productName || "wine");
+  const typeHash = stableHash(type);
+  const idx = (nameHash + typeHash) % pool.length;
+  return pool[idx];
 }
 
 function getGradientClass(wineType: string | null | undefined): string {
@@ -74,7 +85,7 @@ function StarRating({ rating }: { rating: number }) {
       {[...Array(5)].map((_, i) => (
         <svg
           key={i}
-          className={`w-3.5 h-3.5 ${
+          className={`w-3 h-3 ${
             i < fullStars
               ? "text-amber-400"
               : i === fullStars && hasHalfStar
@@ -93,88 +104,48 @@ function StarRating({ rating }: { rating: number }) {
 
 function QualityScoreBadge({ score }: { score: number }) {
   let bgClass: string;
-  let label: string;
 
   if (score >= 80) {
     bgClass = "from-emerald-500 to-emerald-600";
-    label = "Excellent";
   } else if (score >= 60) {
     bgClass = "from-amber-400 to-amber-500";
-    label = "Good";
   } else if (score >= 40) {
     bgClass = "from-orange-400 to-orange-500";
-    label = "Fair";
   } else {
     bgClass = "from-gray-400 to-gray-500";
-    label = "Below Avg";
   }
 
   return (
-    <div className={`bg-gradient-to-br ${bgClass} text-white rounded-lg px-2 py-1.5 text-center shadow-lg min-w-[46px]`}>
-      <div className="text-[8px] font-bold uppercase tracking-wider leading-none opacity-90">WW</div>
-      <div className="text-base font-bold leading-tight">{score}</div>
-      <div className="text-[7px] font-semibold uppercase tracking-wide leading-none opacity-90">{label}</div>
+    <div className={`bg-gradient-to-br ${bgClass} text-white rounded-full w-8 h-8 flex items-center justify-center shadow-sm`}>
+      <span className="text-xs font-bold">{score}</span>
     </div>
   );
 }
 
-function RetailerPills({ retailers }: { retailers: RetailerLink[] }) {
-  if (retailers.length === 0) return null;
-
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {retailers.map((r, i) => (
-        <a
-          key={`${r.retailerName}-${i}`}
-          href={r.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-full transition-all ${
-            i === 0
-              ? "bg-wine-900 text-white hover:bg-wine-800 shadow-sm"
-              : "bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100 hover:border-gray-300"
-          }`}
-        >
-          {r.retailerName}
-          {r.price !== null && (
-            <span className={i === 0 ? "opacity-80" : "text-gray-400"}>
-              ${r.price.toFixed(2)}
-            </span>
-          )}
-          <svg className="w-2.5 h-2.5 shrink-0 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-          </svg>
-        </a>
-      ))}
-    </div>
-  );
+function getActionUrl(product: Product): string | null {
+  if (product.retailers.length > 0) {
+    return product.retailers[0].url;
+  }
+  if (product.sourceUrl) return product.sourceUrl;
+  if (product.storeLocatorUrl) return product.storeLocatorUrl;
+  return null;
 }
 
-function StoreLocatorButton({ url }: { url: string }) {
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-wine-50 text-wine-700 border border-wine-200 hover:bg-wine-100 hover:border-wine-300 transition-all"
-    >
-      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
-      Find in Stores
-    </a>
-  );
+function getActionLabel(product: Product): string {
+  if (product.retailers.length > 0) {
+    return product.retailers[0].retailerName;
+  }
+  if (product.storeLocatorUrl) return "Find in Stores";
+  return "View";
 }
 
-export default function ProductCard({ product, filterWineType }: ProductCardProps) {
+export default function ProductCard({ product, filterWineType, variant = "list" }: ProductCardProps) {
   const [imgError, setImgError] = useState(false);
   const [placeholderError, setPlaceholderError] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
-  // Use product's own wineType first, then fall back to the active filter for images
   const effectiveWineType = product.wineType || filterWineType || null;
 
-  // Determine the image to show
   const hasProductImage = product.image && !imgError;
   const showPlaceholder = !hasProductImage && !placeholderError;
   const displayImage = hasProductImage
@@ -182,177 +153,432 @@ export default function ProductCard({ product, filterWineType }: ProductCardProp
     : getPlaceholderImage(effectiveWineType, product.name);
   const gradientBg = getGradientClass(effectiveWineType);
 
-  return (
-    <div className="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:border-wine-200/60 transition-all duration-300 overflow-hidden flex flex-col h-full">
+  const actionUrl = getActionUrl(product);
+  const actionLabel = getActionLabel(product);
 
-      {/* ── Image Area ── */}
-      <div className={`relative aspect-[4/3] bg-gradient-to-br ${gradientBg} overflow-hidden`}>
-        {!placeholderError || hasProductImage ? (
-          <img
-            src={displayImage}
-            alt={product.name}
-            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${
-              !hasProductImage ? "opacity-80" : ""
-            }`}
-            onError={() => {
-              if (hasProductImage && !imgError) {
-                setImgError(true);
-              } else if (!placeholderError) {
-                setPlaceholderError(true);
-              }
-            }}
-          />
-        ) : (
-          /* Final fallback: gradient bg with wine glass SVG */
-          <div className="w-full h-full flex items-center justify-center">
-            <div className="text-center opacity-60">
-              <svg className="w-12 h-12 mx-auto text-white/70 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+  /* ── Grid (Tile) Variant ── */
+  if (variant === "grid") {
+    return (
+      <div className="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col">
+        {/* Image */}
+        <div className={`relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br ${gradientBg}`}>
+          {!placeholderError || hasProductImage ? (
+            <img
+              src={displayImage}
+              alt={product.name}
+              className={`w-full h-full object-cover ${!hasProductImage ? "opacity-80" : ""}`}
+              onError={() => {
+                if (hasProductImage && !imgError) {
+                  setImgError(true);
+                } else if (!placeholderError) {
+                  setPlaceholderError(true);
+                }
+              }}
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <svg className="w-10 h-10 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
-              <p className="text-[10px] text-white/50 font-medium">NA Wine</p>
             </div>
-          </div>
-        )}
-
-        {/* Subtle bottom gradient overlay */}
-        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/30 to-transparent pointer-events-none" />
-
-        {/* "Stock Photo" indicator for placeholder images */}
-        {showPlaceholder && (
-          <div className="absolute bottom-2.5 right-2.5">
-            <span className="text-[8px] text-white/60 font-medium uppercase tracking-wider bg-black/20 backdrop-blur-sm px-1.5 py-0.5 rounded">
-              Stock photo
-            </span>
-          </div>
-        )}
-
-        {/* Top-left badges */}
-        <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
-          <span className="inline-flex items-center gap-1 bg-wine-900/90 backdrop-blur-sm text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-            </svg>
-            NA Wine
-          </span>
+          )}
+          {/* Wine type indicator dot */}
           {product.wineType && (
-            <span className={`inline-flex items-center text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider backdrop-blur-sm ${
-              product.wineType === "red" ? "bg-red-600/90 text-white" :
-              product.wineType === "white" ? "bg-amber-100/90 text-amber-800" :
-              product.wineType === "rosé" ? "bg-pink-200/90 text-pink-800" :
-              product.wineType === "sparkling" ? "bg-sky-100/90 text-sky-800" :
-              "bg-gray-100/90 text-gray-700"
-            }`}>
-              {product.wineType}
-            </span>
+            <div className={`absolute bottom-2 right-2 w-5 h-5 rounded-full border-2 border-white ${
+              product.wineType === "red" ? "bg-red-600" :
+              product.wineType === "white" ? "bg-amber-300" :
+              product.wineType === "rosé" ? "bg-pink-400" :
+              product.wineType === "sparkling" ? "bg-sky-400" :
+              "bg-gray-400"
+            }`} />
           )}
         </div>
 
-        {/* Top-right quality score */}
-        {product.qualityScore !== null && (
-          <div className="absolute top-2.5 right-2.5">
-            <QualityScoreBadge score={product.qualityScore} />
-          </div>
-        )}
-
-        {/* Bottom-left price tag on image */}
-        {product.price !== null && (
-          <div className="absolute bottom-2.5 left-2.5">
-            <span className="bg-white/95 backdrop-blur-sm text-gray-900 text-lg font-bold px-2.5 py-1 rounded-lg shadow-sm">
-              ${product.price.toFixed(2)}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* ── Content Area ── */}
-      <div className="flex-1 p-4 flex flex-col">
-        {/* Brand & Source */}
-        <div className="flex items-center justify-between gap-2 mb-1">
-          {product.brand ? (
-            <p className="text-[11px] font-semibold text-wine-600 uppercase tracking-wider truncate">
+        {/* Body */}
+        <div className="p-3 flex flex-col flex-1">
+          <h3 className="font-semibold text-gray-900 text-sm leading-tight line-clamp-2 group-hover:text-peach-500 transition-colors">
+            {product.name}
+          </h3>
+          {product.brand && (
+            <p className="text-[10px] font-semibold text-peach-500 uppercase tracking-wider mt-0.5 truncate">
               {product.brand}
             </p>
-          ) : <span />}
-          <span className="text-[9px] text-gray-400 uppercase tracking-wide font-medium shrink-0 bg-gray-50 px-1.5 py-0.5 rounded">
-            {product.source}
-          </span>
+          )}
+          <div className="flex items-center gap-2 mt-1.5">
+            {product.rating !== null && (
+              <div className="flex items-center gap-0.5">
+                <StarRating rating={product.rating} />
+                <span className="text-[10px] font-semibold text-gray-500">
+                  {product.rating.toFixed(1)}
+                </span>
+              </div>
+            )}
+          </div>
+          {product.price !== null && (
+            <p className="text-sm font-bold text-gray-900 mt-1.5">
+              ${product.price.toFixed(2)}
+            </p>
+          )}
+          {/* Description snippet */}
+          {product.description && (
+            <p className="text-[9px] text-gray-400 leading-snug mt-0.5 line-clamp-1">
+              {product.description}
+            </p>
+          )}
+          {/* Location */}
+          {(product.city || product.state || product.countryName) && (
+            <span className="inline-flex items-center gap-0.5 text-[8px] text-gray-400 mt-0.5">
+              <svg className="w-2 h-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              </svg>
+              {[
+                product.city,
+                product.countryName === "United States" ? product.state : null,
+                product.countryName,
+              ].filter(Boolean).join(", ")}
+            </span>
+          )}
+          {/* Stores */}
+          {product.stores && product.stores.length > 0 && (
+            <span className="inline-flex items-center gap-0.5 text-[8px] text-peach-500 font-medium mt-0.5">
+              <svg className="w-2 h-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4" />
+              </svg>
+              {product.stores.slice(0, 2).join(", ")}
+            </span>
+          )}
+
+          {/* Spacer to push button to bottom */}
+          <div className="flex-1 min-h-2" />
+
+          {/* Buy Button */}
+          {actionUrl ? (
+            <a
+              href={actionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 w-full py-2 px-3 rounded-full bg-gradient-to-r from-peach-400 to-coral-400 text-white text-xs font-semibold text-center hover:from-peach-500 hover:to-coral-500 transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" />
+              </svg>
+              Buy
+            </a>
+          ) : (
+            <div className="mt-2 w-full py-2 px-3 rounded-full bg-gray-200 text-gray-400 text-xs font-semibold text-center flex items-center justify-center gap-1.5">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" />
+              </svg>
+              Unavailable
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  /* ── List Variant (default — unchanged) ── */
+  return (
+    <div className="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
+      {/* ── Horizontal Card Layout ── */}
+      <div className="p-3 flex items-center gap-3">
+        {/* Left: Circular Product Image */}
+        <div className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden shrink-0 bg-gradient-to-br ${gradientBg} shadow-sm`}>
+          {!placeholderError || hasProductImage ? (
+            <img
+              src={displayImage}
+              alt={product.name}
+              className={`w-full h-full object-cover ${!hasProductImage ? "opacity-80" : ""}`}
+              onError={() => {
+                if (hasProductImage && !imgError) {
+                  setImgError(true);
+                } else if (!placeholderError) {
+                  setPlaceholderError(true);
+                }
+              }}
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <svg className="w-6 h-6 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+            </div>
+          )}
+          {/* Wine type indicator dot */}
+          {product.wineType && (
+            <div className={`absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full border-2 border-white ${
+              product.wineType === "red" ? "bg-red-600" :
+              product.wineType === "white" ? "bg-amber-300" :
+              product.wineType === "rosé" ? "bg-pink-400" :
+              product.wineType === "sparkling" ? "bg-sky-400" :
+              "bg-gray-400"
+            }`} />
+          )}
         </div>
 
-        {/* Name */}
-        <h3 className="font-semibold text-gray-900 text-sm leading-snug line-clamp-2 group-hover:text-wine-800 transition-colors mb-1.5">
-          {product.name}
-        </h3>
-
-        {/* Description */}
-        {product.description && (
-          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-2">
-            {product.description}
-          </p>
-        )}
-
-        {/* Rating & Reviews */}
-        {product.rating !== null && (
-          <div className="flex items-center gap-1.5 mb-2">
-            <StarRating rating={product.rating} />
-            <span className="text-xs font-semibold text-gray-700">
-              {product.rating.toFixed(1)}
-            </span>
-            {product.reviewCount !== null && (
-              <span className="text-[11px] text-gray-400">
-                ({product.reviewCount.toLocaleString()})
+        {/* Center: Name, Brand, Price */}
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-gray-900 text-sm leading-tight line-clamp-1 group-hover:text-peach-500 transition-colors">
+            {product.name}
+          </h3>
+          {product.brand && (
+            <p className="text-[10px] font-semibold text-peach-500 uppercase tracking-wider mt-0.5 truncate">
+              {product.brand}
+            </p>
+          )}
+          <div className="flex items-center gap-2 mt-1">
+            {product.price !== null && (
+              <span className="text-sm font-bold text-gray-900">
+                ${product.price.toFixed(2)}
+              </span>
+            )}
+            {product.rating !== null && (
+              <div className="flex items-center gap-0.5">
+                <StarRating rating={product.rating} />
+                <span className="text-[10px] font-semibold text-gray-500">
+                  {product.rating.toFixed(1)}
+                </span>
+              </div>
+            )}
+          </div>
+          {/* Description snippet */}
+          {product.description && (
+            <p className="text-[10px] text-gray-400 leading-snug mt-0.5 line-clamp-1">
+              {product.description}
+            </p>
+          )}
+          {/* Location & Stores */}
+          <div className="flex flex-wrap items-center gap-1 mt-0.5">
+            {(product.city || product.state || product.countryName) && (
+              <span className="inline-flex items-center gap-0.5 text-[9px] text-gray-400">
+                <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                {[
+                  product.city,
+                  product.countryName === "United States" ? product.state : null,
+                  product.countryName,
+                ].filter(Boolean).join(", ")}
+              </span>
+            )}
+            {product.stores && product.stores.length > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-[9px] text-peach-500 font-medium">
+                <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4" />
+                </svg>
+                {product.stores.slice(0, 3).join(", ")}
               </span>
             )}
           </div>
-        )}
+        </div>
 
-        {/* Alcohol Content & Stock */}
-        <div className="flex items-center gap-2 mb-2">
-          {product.alcoholContent !== null && (
-            <span className="text-[10px] text-gray-400 font-medium">
-              {product.alcoholContent}% ABV
-            </span>
+        {/* Right: Dual Action Buttons (teal info + sage cart) */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Info / Expand Button — teal (secondary) */}
+          <button
+            onClick={() => setIsExpanded(!isExpanded)}
+            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all shadow-sm ${
+              isExpanded
+                ? "bg-peach-100 text-peach-700 border border-peach-300"
+                : "bg-peach-50 text-peach-600 border border-peach-200 hover:bg-peach-100"
+            }`}
+            title="View details"
+          >
+            <svg className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          {/* Buy / View Action Button — sage green (primary action) */}
+          {actionUrl ? (
+            <a
+              href={actionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-r from-peach-400 to-coral-400 text-white flex items-center justify-center hover:from-peach-500 hover:to-coral-500 transition-all shadow-sm hover:shadow-md"
+              title={actionLabel}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" />
+              </svg>
+            </a>
+          ) : (
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gray-200 text-gray-400 flex items-center justify-center">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" />
+              </svg>
+            </div>
           )}
-          {product.inStock !== null && (
-            <span
-              className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+        </div>
+      </div>
+
+      {/* Quality Score badge — inline below card when high */}
+      {product.qualityScore !== null && product.qualityScore >= 60 && !isExpanded && (
+        <div className="px-3 pb-2 flex items-center gap-1.5">
+          <QualityScoreBadge score={product.qualityScore} />
+          <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
+            WineWorth Score
+          </span>
+        </div>
+      )}
+
+      {/* ── Expandable Detail Section ── */}
+      {isExpanded && (
+        <div className="border-t border-gray-100 bg-gray-50/50 p-4 space-y-3">
+          {/* Description */}
+          {product.description && (
+            <p className="text-xs text-gray-500 leading-relaxed">
+              {product.description}
+            </p>
+          )}
+
+          {/* Details Row */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Wine Type Badge */}
+            {product.wineType && (
+              <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                product.wineType === "red" ? "bg-red-600/90 text-white" :
+                product.wineType === "white" ? "bg-amber-100/90 text-amber-800" :
+                product.wineType === "rosé" ? "bg-pink-200/90 text-pink-800" :
+                product.wineType === "sparkling" ? "bg-sky-100/90 text-sky-800" :
+                "bg-gray-100/90 text-gray-700"
+              }`}>
+                {product.wineType}
+              </span>
+            )}
+
+            {/* NA Wine Badge */}
+            <span className="inline-flex items-center gap-0.5 bg-peach-400/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+              <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+              </svg>
+              NA Wine
+            </span>
+
+            {/* Alcohol Content */}
+            {product.alcoholContent !== null && (
+              <span className="text-[10px] text-gray-400 font-medium">
+                {product.alcoholContent}% ABV
+              </span>
+            )}
+
+            {/* Stock Status */}
+            {product.inStock !== null && (
+              <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                 product.inStock
                   ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                   : "bg-red-50 text-red-600 border border-red-200"
-              }`}
-            >
-              <span className={`w-1 h-1 rounded-full ${product.inStock ? "bg-emerald-500" : "bg-red-500"}`} />
-              {product.inStock ? "In Stock" : "Out of Stock"}
+              }`}>
+                <span className={`w-1 h-1 rounded-full ${product.inStock ? "bg-emerald-500" : "bg-red-500"}`} />
+                {product.inStock ? "In Stock" : "Out of Stock"}
+              </span>
+            )}
+
+            {/* Source */}
+            <span className="text-[9px] text-gray-400 uppercase tracking-wide font-medium bg-gray-100 px-1.5 py-0.5 rounded ml-auto">
+              {product.source}
             </span>
+          </div>
+
+          {/* Location Detail */}
+          {(product.city || product.state || product.countryName) && (
+            <div className="flex items-center gap-1.5">
+              <svg className="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span className="text-xs text-gray-500">
+                {[
+                  product.city,
+                  product.countryName === "United States" ? product.state : null,
+                  product.countryName,
+                ].filter(Boolean).join(", ")}
+              </span>
+            </div>
           )}
-        </div>
 
-        {/* Spacer pushes actions to bottom */}
-        <div className="flex-1" />
-
-        {/* ── Actions Area ── */}
-        <div className="pt-3 mt-auto border-t border-gray-100 space-y-2">
-          {/* Price (fallback for no-price products) */}
-          {product.price === null && (
-            <p className="text-xs text-gray-400 italic">Price not available</p>
+          {/* Available Stores */}
+          {product.stores && product.stores.length > 0 && (
+            <div className="flex items-start gap-1.5">
+              <svg className="w-3.5 h-3.5 text-gray-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+              <div className="flex flex-wrap gap-1">
+                {product.stores.map((store, i) => (
+                  <span key={`${store}-${i}`} className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-peach-50 text-peach-600 border border-peach-200">
+                    {store}
+                  </span>
+                ))}
+              </div>
+            </div>
           )}
 
-          {/* Retailer Pills */}
+          {/* Quality Score */}
+          {product.qualityScore !== null && (
+            <div className="flex items-center gap-2">
+              <QualityScoreBadge score={product.qualityScore} />
+              <div>
+                <div className="text-[10px] font-bold text-gray-500 uppercase tracking-wide">WineWorth Score</div>
+                <div className="text-xs text-gray-400">
+                  {product.qualityScore >= 80 ? "Excellent" : product.qualityScore >= 60 ? "Good" : product.qualityScore >= 40 ? "Fair" : "Below Avg"}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Retailer Links */}
           {product.retailers.length > 0 && (
-            <RetailerPills retailers={product.retailers} />
+            <div className="flex flex-wrap gap-1.5">
+              {product.retailers.map((r: RetailerLink, i: number) => (
+                <a
+                  key={`${r.retailerName}-${i}`}
+                  href={r.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full transition-all ${
+                    i === 0
+                      ? "bg-gradient-to-r from-peach-400 to-coral-400 text-white hover:from-peach-500 hover:to-coral-500 shadow-sm"
+                      : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 hover:border-gray-300"
+                  }`}
+                >
+                  {r.retailerName}
+                  {r.price !== null && (
+                    <span className={i === 0 ? "opacity-80" : "text-gray-400"}>
+                      ${r.price.toFixed(2)}
+                    </span>
+                  )}
+                  <svg className="w-2.5 h-2.5 shrink-0 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </a>
+              ))}
+            </div>
           )}
 
           {/* Store Locator */}
           {product.storeLocatorUrl && (
-            <StoreLocatorButton url={product.storeLocatorUrl} />
+            <a
+              href={product.storeLocatorUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-full bg-peach-50 text-peach-600 border border-peach-200 hover:bg-peach-100 hover:border-peach-300 transition-all"
+            >
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              Find in Stores
+            </a>
           )}
 
-          {/* Fallback View button for products with no retailers */}
+          {/* Fallback view link */}
           {product.retailers.length === 0 && product.sourceUrl && (
             <a
               href={product.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 bg-wine-900 hover:bg-wine-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 bg-gradient-to-r from-peach-400 to-coral-400 hover:from-peach-500 hover:to-coral-500 text-white text-xs font-semibold px-3.5 py-2 rounded-full transition-all shadow-sm"
             >
               View Product
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -361,7 +587,7 @@ export default function ProductCard({ product, filterWineType }: ProductCardProp
             </a>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
